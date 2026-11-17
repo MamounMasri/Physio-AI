@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Submission #{{ submission.id }} — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">{{ submission.exercise_name | exercise_label }}</h1>
+  <p class="meta-line">
+    {% if review_mode %}
+      <span>Submission #{{ submission.id }}</span>
+      <span class="badge badge-{{ submission.status }}">{{ submission.status }}</span>
+      {% if patient_name is defined %}
+        <span>Patient: {{ patient_name }}</span>
+      {% endif %}
+      <span>{{ submission.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+    {% else %}
+      <span>{{ submission.created_at.strftime('%b %d, %Y') }}</span>
+      {% if patient_rep_count %}
+        <span>{{ patient_rep_count }} reps detected</span>
+      {% endif %}
+      {% if submission.status == 'reviewed' %}
+        <span class="badge badge-reviewed">Reviewed</span>
+      {% endif %}
+    {% endif %}
+  </p>
+
+  <div class="card card--self-report">
+    <h2 class="section-title">How it felt</h2>
+    <dl class="self-report-grid">
+      <div>
+        <dt>Pain during exercise</dt>
+        <dd>
+          {% if submission.pain_level is none %}
+            <span class="text-secondary">Not reported</span>
+          {% else %}
+            <span class="self-report-value {% if submission.pain_level >= 7 %}self-report-value--high{% endif %}">{{ submission.pain_level }}/10</span>
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Difficulty</dt>
+        <dd>
+          {% if submission.difficulty_level is none %}
+            <span class="text-secondary">Not reported</span>
+          {% else %}
+            <span class="self-report-value">{{ submission.difficulty_level }}/10</span>
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+    {% if submission.pain_reviewed_at %}
+      <p class="pain-reviewed-note">
+        Reviewed by physio on {{ submission.pain_reviewed_at.strftime('%b %d, %Y') }}
+      </p>
+    {% endif %}
+  </div>
+
+  {% if submission.status == 'error' %}
+    <div class="card error-state">
+      <p class="error-state__title">Analysis could not be completed</p>
+      {% if review_mode and submission.combined_result_json and submission.combined_result_json.error %}
+        <p class="error-state__detail">{{ submission.combined_result_json.error }}</p>
+      {% elif not review_mode %}
+        <p class="error-state__detail">Please try filming again, or check with your physiotherapist.</p>
+      {% endif %}
+    </div>
+  {% else %}
+    {% if assignment %}
+      <div class="card">
+        <h2 class="section-title">Assignment instructions</h2>
+        {% if assignment.instructions %}
+          <div class="physio-notes-display">{{ assignment.instructions }}</div>
+        {% else %}
+          <p class="text-secondary">No special instructions were included with this assignment.</p>
+        {% endif %}
+        <p class="meta-line meta-line--flush">
+          <span>Assigned exercise: {{ assignment.exercise_name | exercise_label }}</span>
+          {% if review_mode and assignment.target_angle is not none %}
+            <span class="badge badge-neutral">Physio target {{ assignment.target_angle | int }}°</span>
+          {% endif %}
+        </p>
+      </div>
+    {% endif %}
+
+    {% if review_mode and view_notes %}
+      <ul class="view-notes">
+        {% for note in view_notes %}
+          <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if review_mode %}
+      <div class="card">
+        <h2 class="section-title">Analysis results</h2>
+        {% set overrides = flag_overrides or {} %}
+        <ul class="check-results">
+          {% for item in summary_items %}
+            {% set line = item.text %}
+            {% set override = overrides.get(item.flag_key) if item.flag_key else none %}
+            {% if item.kind == 'info' or line.startswith('info:') %}
+              <li class="check-result check-result--meta">
+                <div class="check-result__body">{{ line[5:] if line.startswith('info:') else line }}</div>
+              </li>
+            {% elif item.kind == 'detail' or line.startswith('  ') or line.startswith('Rep ') %}
+              <li class="check-result check-result--detail">
+                <div class="check-result__header">
+                  <span class="check-result__label">{{ line.strip()|replace(' ✓','')|replace(' ✗','') }}</span>
+                  {% if item.failed is true or '✗' in line %}
+                    <span class="badge badge-fail">Fail</span>
+                  {% elif item.failed is false or '✓' in line %}
+                    <span class="badge badge-pass">Pass</span>
+                  {% endif %}
+                </div>
+              </li>
+            {% elif item.kind == 'pass' or (item.failed is false) or ('✓' in line and '✗' not in line) %}
+              <li class="check-result check-result--pass">
+                <div class="check-result__header">
+                  <span class="check-result__label">{{ line|replace(' ✓','') }}</span>
+                  <span class="badge badge-pass">Pass</span>
+                </div>
+              </li>
+            {% elif item.kind == 'fail' or item.failed is true or '✗' in line %}
+              <li class="check-result check-result--fail">
+                <div class="check-result__header">
+                  <span class="check-result__label">{{ line|replace(' ✗','') }}</span>
+                  <span class="badge badge-fail">Fail</span>
+                </div>
+
+                {% if override %}
+                  <div class="flag-override">
+                    <span class="badge badge-reviewed-flag">
+                      Reviewed by {{ override.physio.name }} — not an issue
+                    </span>
+                    {% if override.note %}
+                      <p class="flag-override__note">{{ override.note }}</p>
+                    {% endif %}
+                    <form
+                      method="post"
+                      action="{{ url_for('physio.remove_flag_override', submission_id=submission.id, flag_key=item.flag_key) }}"
+                      class="inline-form flag-override__remove"
+                    >
+                      <button type="submit" class="link-btn">Remove review</button>
+                    </form>
+                  </div>
+                {% elif item.flag_key %}
+                  <details class="flag-override-form">
+                    <summary>Mark as reviewed</summary>
+                    <form
+                      method="post"
+                      action="{{ url_for('physio.upsert_flag_override', submission_id=submission.id, flag_key=item.flag_key) }}"
+                      class="form form--compact"
+                    >
+                      <div class="form-field">
+                        <label for="note-{{ item.flag_key }}">Note (optional)</label>
+                        <textarea
+                          id="note-{{ item.flag_key }}"
+                          name="note"
+                          rows="2"
+                          placeholder="e.g. Reviewed the video — acceptable for this patient."
+                        ></textarea>
+                      </div>
+                      <button type="submit" class="btn btn-secondary">Confirm — not an issue</button>
+                    </form>
+                  </details>
+                {% endif %}
+              </li>
+            {% else %}
+              <li class="check-result check-result--metric">
+                <div class="check-result__header">
+                  <span class="check-result__label">{{ line }}</span>
+                </div>
+              </li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="card">
+        <h2 class="section-title">How you did</h2>
+        <p class="patient-result-summary">{{ patient_summary }}</p>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <h2 class="section-title">Annotated videos</h2>
+      {% if side_result and side_result.annotated_video_path %}
+        <div class="video-block">
+          <h4>Side view</h4>
+          <video controls playsinline preload="metadata"
+            src="{{ url_for('serve_media', submission_id=submission.id, video_type='annotated_side') }}"></video>
+        </div>
+      {% endif %}
+      {% if front_result and front_result.annotated_video_path %}
+        <div class="video-block">
+          <h4>Front view</h4>
+          <video controls playsinline preload="metadata"
+            src="{{ url_for('serve_media', submission_id=submission.id, video_type='annotated_front') }}"></video>
+        </div>
+      {% endif %}
+      {% if not side_result and not front_result %}
+        <p class="text-secondary">No annotated videos available.</p>
+      {% endif %}
+    </div>
+
+    {% if not review_mode %}
+      {% set overrides = flag_overrides or {} %}
+      {% if overrides %}
+        <div class="card">
+          <h2 class="section-title">Notes from your physiotherapist</h2>
+          <ul class="check-results">
+            {% for key, override in overrides.items() %}
+              <li class="check-result check-result--meta">
+                <div class="flag-override">
+                  <span class="badge badge-reviewed-flag">
+                    Reviewed by {{ override.physio.name }} — not an issue
+                  </span>
+                  {% if override.note %}
+                    <p class="flag-override__note">{{ override.note }}</p>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <h2 class="section-title">Physio notes</h2>
+        {% if submission.physio_notes %}
+          <div class="physio-notes-display">{{ submission.physio_notes }}</div>
+        {% elif submission.status == 'reviewed' %}
+          <p class="text-secondary">No notes were left for this submission.</p>
+        {% else %}
+          <p class="text-secondary">Not yet reviewed</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  {% if review_mode %}
+    <div class="card">
+      <h2 class="section-title">Physio notes</h2>
+      <form method="post" action="{{ url_for('physio.review', submission_id=submission.id) }}" class="form">
+        <div class="form-field">
+          <label for="physio_notes">Notes for patient</label>
+          <textarea id="physio_notes" name="physio_notes" rows="5">{{ submission.physio_notes or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Save notes and mark reviewed</button>
+      </form>
+    </div>
+    <a class="back-link" href="{{ url_for('physio.dashboard') }}">← Back to physio dashboard</a>
+  {% else %}
+    <a class="back-link" href="{{ url_for('patient.my_submissions') }}">← Back to my submissions</a>
+  {% endif %}
+{% endblock %}

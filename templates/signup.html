@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Sign up — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Sign up</h1>
+
+  <div class="card form-card">
+    <form method="post" action="{{ url_for('auth.signup') }}" class="form" id="signup-form">
+      <div class="form-field">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" required>
+      </div>
+
+      <div class="form-field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required>
+      </div>
+
+      <fieldset>
+        <legend>Role</legend>
+        <label>
+          <input type="radio" name="role" value="patient" id="role-patient" required>
+          Patient
+        </label>
+        <label>
+          <input type="radio" name="role" value="physio" id="role-physio" required>
+          Physiotherapist
+        </label>
+      </fieldset>
+
+      <div id="physio-select-block" class="form-field" hidden>
+        <label for="physio_id">Your physiotherapist</label>
+        <span class="hint">Required for patient accounts</span>
+        {% if physios %}
+          <select id="physio_id" name="physio_id">
+            <option value="">Select a physio…</option>
+            {% for p in physios %}
+              <option value="{{ p.id }}">{{ p.name }} ({{ p.email }})</option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <p class="flash error">
+            No physios registered yet — ask your clinic to have your physio sign up first.
+          </p>
+        {% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="signup-submit">Create account</button>
+    </form>
+    <p class="form-footer">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </div>
+
+  <script>
+    (function () {
+      var patientRadio = document.getElementById("role-patient");
+      var physioRadio = document.getElementById("role-physio");
+      var block = document.getElementById("physio-select-block");
+      var select = document.getElementById("physio_id");
+      var submitBtn = document.getElementById("signup-submit");
+      var hasPhysios = {{ 'true' if physios else 'false' }};
+
+      function sync() {
+        var isPatient = patientRadio.checked;
+        block.hidden = !isPatient;
+        if (select) {
+          select.required = isPatient && hasPhysios;
+          if (!isPatient) select.value = "";
+        }
+        if (isPatient && !hasPhysios) {
+          submitBtn.disabled = true;
+        } else {
+          submitBtn.disabled = false;
+        }
+      }
+
+      patientRadio.addEventListener("change", sync);
+      physioRadio.addEventListener("change", sync);
+      sync();
+    })();
+  </script>
+{% endblock %}

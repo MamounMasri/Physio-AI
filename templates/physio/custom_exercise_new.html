@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}New custom exercise — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">New custom exercise</h1>
+  <p class="page-intro">Start with a name and camera. You’ll add form checks next.</p>
+
+  <div class="form-callout honesty-banner">
+    <strong>Physio-set thresholds.</strong>
+    Values you choose later are clinical judgment — not AI-calibrated.
+  </div>
+
+  <div class="card form-card card--wide">
+    <form method="post" class="form" action="{{ url_for('custom_exercises.new_exercise') }}">
+      <div class="form-field">
+        <label for="display_name">Exercise name</label>
+        <input type="text" id="display_name" name="display_name" required maxlength="120"
+               value="{{ form.get('display_name', '') }}" placeholder="e.g. Wall sit depth check">
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="exercise_type">Reps or hold?</label>
+          <select id="exercise_type" name="exercise_type" required>
+            {% for val, label in exercise_type_options %}
+              <option value="{{ val }}" {% if form.get('exercise_type', 'reps') == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="required_view">Camera</label>
+          <select id="required_view" name="required_view" required>
+            {% for val, label in view_options %}
+              <option value="{{ val }}" {% if form.get('required_view', 'side') == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      {# Sensible defaults — advanced on the edit page #}
+      <input type="hidden" name="rep_signal" value="knee_flexion">
+      <input type="hidden" name="tracked_side" value="right">
+      <input type="hidden" name="filming_hint" value="">
+
+      <button type="submit" class="btn btn-primary">Create draft →</button>
+    </form>
+  </div>
+
+  <a class="back-link" href="{{ url_for('custom_exercises.list_exercises') }}">← Back to library</a>
+{% endblock %}

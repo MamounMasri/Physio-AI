@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Custom exercises — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Custom exercises</h1>
+  <p class="page-intro">
+    Build form checks for exercises that aren’t in the built-in library.
+    Targets you set are clinical judgment — not AI-calibrated.
+  </p>
+
+  <div class="toolbar">
+    <a class="btn btn-primary" href="{{ url_for('custom_exercises.new_exercise') }}">New custom exercise</a>
+    <div class="toolbar__filters">
+      <a class="chip {% if filter_status == 'all' %}is-active{% endif %}" href="{{ url_for('custom_exercises.list_exercises') }}">All</a>
+      <a class="chip {% if filter_status == 'draft' %}is-active{% endif %}" href="{{ url_for('custom_exercises.list_exercises', status='draft') }}">Draft</a>
+      <a class="chip {% if filter_status == 'ready' %}is-active{% endif %}" href="{{ url_for('custom_exercises.list_exercises', status='ready') }}">Ready</a>
+      <a class="chip {% if filter_status == 'archived' %}is-active{% endif %}" href="{{ url_for('custom_exercises.list_exercises', status='archived') }}">Archived</a>
+    </div>
+  </div>
+
+  {% if exercises %}
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>View</th>
+            <th>Type</th>
+            <th>Checks</th>
+            <th>Status</th>
+            <th>Updated</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ex in exercises %}
+            <tr>
+              <td>
+                <strong>{{ ex.display_name }}</strong>
+                <div class="muted tiny">{{ ex.exercise_name }}</div>
+              </td>
+              <td><span class="badge badge-neutral">{{ ex.required_view }}</span></td>
+              <td>{{ ex.exercise_type }}</td>
+              <td class="num">{{ ex.checks|length }}</td>
+              <td><span class="badge {{ status_badge_class(ex.status) }}">{{ ex.status }}</span></td>
+              <td class="num">{{ ex.updated_at.strftime('%Y-%m-%d') }}</td>
+              <td>
+                {% if ex.status != 'archived' %}
+                  <a href="{{ url_for('custom_exercises.edit_exercise', exercise_id=ex.id) }}">Edit</a>
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state card">
+      <p>No custom exercises yet. Create one to define checks without code changes.</p>
+      <a class="btn btn-primary" href="{{ url_for('custom_exercises.new_exercise') }}">New custom exercise</a>
+    </div>
+  {% endif %}
+{% endblock %}

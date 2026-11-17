@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros/trend_chart.html" import trend_chart_section %}
+
+{% block title %}My submissions — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">My submissions</h1>
+  <p class="page-intro"><a href="{{ url_for('patient.submit') }}">Submit a new exercise →</a></p>
+
+  {% if trend_exercises and trend_data_url %}
+    {{ trend_chart_section(trend_exercises, trend_data_url, viewer='patient', heading='Your progress') }}
+  {% endif %}
+
+  {% if submissions %}
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="num">Date</th>
+            <th>Exercise</th>
+            <th>Views</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in submissions %}
+            <tr>
+              <td class="num">{{ s.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ s.exercise_name | exercise_label }}</td>
+              <td>
+                {% if s.side_video_path and s.front_video_path %}
+                  <span class="badge badge-neutral">Side + front</span>
+                {% elif s.side_video_path %}
+                  <span class="badge badge-neutral">Side</span>
+                {% elif s.front_video_path %}
+                  <span class="badge badge-neutral">Front</span>
+                {% else %}—{% endif %}
+              </td>
+              <td><span class="badge badge-{{ s.status }}">{{ s.status }}</span></td>
+              <td><a href="{{ url_for('patient.view_submission', submission_id=s.id) }}">View</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No submissions yet. <a href="{{ url_for('patient.submit') }}">Submit your first exercise</a>.</p>
+    </div>
+  {% endif %}
+{% endblock %}

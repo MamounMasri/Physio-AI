@@ -1,0 +1,722 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exercise.display_name }} — Custom exercise{% endblock %}
+
+{% block content %}
+  <div id="builder-root" class="builder-root" data-active-step="a">
+    <div class="builder-header">
+      <div>
+        <h1 class="page-title">{{ exercise.display_name }}</h1>
+        <p class="page-intro">
+          <span class="badge {{ status_badge_class }}">{{ exercise.status }}</span>
+          <span class="badge badge-physio-set">Physio-set</span>
+        </p>
+      </div>
+      <a class="back-link" href="{{ url_for('custom_exercises.list_exercises') }}">← Library</a>
+    </div>
+
+    <nav class="builder-steps" aria-label="Builder steps">
+      <a href="#step-a" data-step="a" class="is-active">1. Basics</a>
+      <a href="#step-b" data-step="b">2. Checks</a>
+      <a href="#step-c" data-step="c">3. Review</a>
+    </nav>
+
+    {# -------- Step A: essentials only -------- #}
+    <section id="step-a" class="card form-card card--wide builder-section">
+      <h2 class="section-title">1. Basics</h2>
+      <p class="muted step-lead">Name it, pick the camera, say whether it’s reps or a hold.</p>
+
+      <form method="post" action="{{ url_for('custom_exercises.save_basics', exercise_id=exercise.id) }}" class="form">
+        <div class="form-field">
+          <label for="display_name">Exercise name</label>
+          <input type="text" id="display_name" name="display_name" required maxlength="120"
+                 value="{{ exercise.display_name }}">
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="exercise_type">Reps or hold?</label>
+            <select id="exercise_type" name="exercise_type" required>
+              {% for val, label in exercise_type_options %}
+                <option value="{{ val }}" {% if exercise.exercise_type == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="required_view">Camera</label>
+            <select id="required_view" name="required_view" required>
+              {% for val, label in view_options %}
+                <option value="{{ val }}" {% if exercise.required_view == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <details class="advanced-block">
+          <summary>Advanced (usually leave as-is)</summary>
+          <div class="advanced-block__body">
+            <div class="form-field" id="rep-signal-field">
+              <label for="rep_signal">What moves most? (counts reps)</label>
+              <span class="hint">Only matters for repeating exercises. Default: knees bending.</span>
+              <select id="rep_signal" name="rep_signal">
+                {% for val, label in rep_signal_options %}
+                  {% if val != 'none' or exercise.exercise_type == 'hold' %}
+                    <option value="{{ val }}" {% if exercise.rep_signal == val %}selected{% endif %}>{{ label }}</option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="tracked_side">Working side</label>
+              <span class="hint">Which limb “working-side” joints refer to. Default: right.</span>
+              <select id="tracked_side" name="tracked_side">
+                {% for val, label in tracked_side_options %}
+                  <option value="{{ val }}" {% if exercise.tracked_side == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="filming_hint">Filming tip for patients</label>
+              <textarea id="filming_hint" name="filming_hint" rows="2">{{ exercise.filming_hint or '' }}</textarea>
+            </div>
+          </div>
+        </details>
+
+        <div class="step-nav">
+          <button type="submit" class="btn btn-secondary">Save basics</button>
+          <a class="btn btn-primary" href="#step-b" data-goto-step="b">Next: add checks →</a>
+        </div>
+      </form>
+    </section>
+
+    {# -------- Step B -------- #}
+    <section id="step-b" class="card form-card card--wide builder-section" hidden>
+      <h2 class="section-title">2. Form checks</h2>
+      <p class="muted step-lead">Choose one check type, then fill only the fields for that type.</p>
+
+      {% if check_rows %}
+        <div class="check-list">
+          {% for row in check_rows %}
+            {% set c = row.check %}
+            <article class="check-card" id="check-{{ c.id }}">
+              <header class="check-card__header">
+                <div>
+                  <h3 class="check-card__title">{{ c.label }}</h3>
+                  <p class="check-card__sentence">{{ row.sentence }}</p>
+                  {% if row.warnings %}
+                    <ul class="check-warnings">
+                      {% for w in row.warnings %}
+                        <li>{{ w }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                </div>
+                <button type="button" class="btn btn-secondary check-card__edit-toggle">Edit</button>
+              </header>
+
+              <div class="check-card__editor" hidden>
+                <form method="post"
+                      action="{{ url_for('custom_exercises.update_check', exercise_id=exercise.id, check_id=c.id) }}"
+                      class="form check-form"
+                      data-primitive="{{ c.primitive }}">
+                  <input type="hidden" name="primitive" value="{{ c.primitive }}">
+
+                  <div class="form-field">
+                    <label>Short name</label>
+                    <input type="text" name="label" value="{{ c.label }}" required maxlength="120">
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-field">
+                      <label>When to measure</label>
+                      <select name="evaluate_when" required>
+                        {% for val, label in evaluate_when_options %}
+                          <option value="{{ val }}" {% if c.evaluate_when == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label>Scoring</label>
+                      <select name="severity" required>
+                        {% for val, label in severity_options %}
+                          <option value="{{ val }}" {% if c.severity == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  </div>
+
+                  {% if c.primitive == 'joint_angle' %}
+                    <fieldset class="field-group">
+                      <legend>Joints</legend>
+                      <div class="form-row form-row--3">
+                        <div class="form-field">
+                          <label>Proximal</label>
+                          <select name="proximal" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('proximal') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Angle at</label>
+                          <select name="vertex" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('vertex') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Distal</label>
+                          <select name="distal" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('distal') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+                  {% elif c.primitive == 'axis_angle' %}
+                    <fieldset class="field-group">
+                      <legend>Segment &amp; reference</legend>
+                      <div class="form-row">
+                        <div class="form-field">
+                          <label>From</label>
+                          <select name="seg_from" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('from') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>To</label>
+                          <select name="seg_to" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('to') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-field">
+                        <label>Compared to</label>
+                        <select name="reference_axis" required>
+                          {% for val, label in axis_options %}
+                            <option value="{{ val }}" {% if c.joints.get('reference_axis') == val %}selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                    </fieldset>
+                  {% elif c.primitive == 'line_deviation' %}
+                    <fieldset class="field-group">
+                      <legend>Point vs line</legend>
+                      <div class="form-row form-row--3">
+                        <div class="form-field">
+                          <label>Point</label>
+                          <select name="point" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('point') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Line start</label>
+                          <select name="line_a" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('line_a') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Line end</label>
+                          <select name="line_b" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('line_b') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row">
+                        <div class="form-field">
+                          <label>Normalize by</label>
+                          <select name="normalize_by" required>
+                            {% for val, label in normalize_options %}
+                              <option value="{{ val }}" {% if c.joints.get('normalize_by') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Direction</label>
+                          <select name="direction" required>
+                            {% for val, label in direction_options %}
+                              <option value="{{ val }}" {% if c.joints.get('direction') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+                  {% elif c.primitive == 'distance_ratio' %}
+                    <fieldset class="field-group">
+                      <legend>Distance ÷ distance</legend>
+                      <div class="form-row">
+                        <div class="form-field">
+                          <label>Numerator A</label>
+                          <select name="num_a" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('num_a') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Numerator B</label>
+                          <select name="num_b" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('num_b') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row">
+                        <div class="form-field">
+                          <label>Denominator A</label>
+                          <select name="den_a" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('den_a') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="form-field">
+                          <label>Denominator B</label>
+                          <select name="den_b" required>
+                            {% for val, label in landmark_options %}
+                              <option value="{{ val }}" {% if c.joints.get('den_b') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+                  {% endif %}
+
+                  <fieldset class="field-group">
+                    <legend>Target</legend>
+                    <div class="form-field">
+                      <select name="compare_op" class="compare-op" required>
+                        {% for val, label in compare_op_options %}
+                          <option value="{{ val }}" {% if c.compare.get('op') == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-row compare-fields">
+                      <div class="form-field compare-between">
+                        <label>Min</label>
+                        <input type="number" name="compare_min" step="any" value="{{ c.compare.get('min', '') }}">
+                      </div>
+                      <div class="form-field compare-between">
+                        <label>Max</label>
+                        <input type="number" name="compare_max" step="any" value="{{ c.compare.get('max', '') }}">
+                      </div>
+                      <div class="form-field compare-threshold" hidden>
+                        <label>Threshold</label>
+                        <input type="number" name="compare_threshold" step="any" value="{{ c.compare.get('threshold', '') }}">
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  {% if c.primitive in ('joint_angle', 'line_deviation') %}
+                    <details class="advanced-block" {% if c.gate %}open{% endif %}>
+                      <summary>Advanced: only score when flexed</summary>
+                      <div class="advanced-block__body">
+                        <label class="checkbox-row">
+                          <input type="checkbox" name="use_gate" value="1"
+                                 {% if c.gate %}checked{% endif %}
+                                 class="gate-toggle">
+                          Enable flexion gate
+                        </label>
+                        <div class="gate-fields" {% if not c.gate %}hidden{% endif %}>
+                          <div class="form-row form-row--3">
+                            <div class="form-field">
+                              <label>Proximal</label>
+                              <select name="gate_proximal">
+                                {% for val, label in landmark_options %}
+                                  <option value="{{ val }}" {% if (c.gate or {}).get('joints', {}).get('proximal') == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                            <div class="form-field">
+                              <label>Joint</label>
+                              <select name="gate_vertex">
+                                {% for val, label in landmark_options %}
+                                  <option value="{{ val }}" {% if (c.gate or {}).get('joints', {}).get('vertex') == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                            <div class="form-field">
+                              <label>Distal</label>
+                              <select name="gate_distal">
+                                {% for val, label in landmark_options %}
+                                  <option value="{{ val }}" {% if (c.gate or {}).get('joints', {}).get('distal') == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-field">
+                            <label>Only when angle under (°)</label>
+                            <input type="number" name="gate_threshold" step="1"
+                                   value="{{ (c.gate or {}).get('compare', {}).get('threshold', 150) }}">
+                          </div>
+                        </div>
+                      </div>
+                    </details>
+                  {% endif %}
+
+                  <div class="check-card__actions">
+                    <button type="submit" name="action" value="save" class="btn btn-secondary">Save check</button>
+                    <button type="submit" name="action" value="delete" class="btn btn-danger"
+                            onclick="return confirm('Remove this check?');">Remove</button>
+                  </div>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No checks yet — pick a type below.</p>
+      {% endif %}
+
+      <div class="add-check-panel">
+        <h3 class="section-title">Add a check</h3>
+        <p class="muted">Step 1 of 2 — what do you want to measure?</p>
+        <div class="primitive-picker">
+          {% for card in primitive_cards %}
+            <button type="button" class="primitive-card" data-primitive="{{ card.id }}">
+              <strong>{{ card.title }}</strong>
+              <span>{{ card.blurb }}</span>
+            </button>
+          {% endfor %}
+        </div>
+
+        <div id="add-check-config" hidden>
+          <p class="muted">Step 2 of 2 — joints and target for this type only.</p>
+          <form method="post"
+                id="add-check-form"
+                action="{{ url_for('custom_exercises.add_check', exercise_id=exercise.id) }}"
+                class="form check-form">
+            <input type="hidden" name="primitive" id="add-primitive" value="">
+
+            <div class="form-field">
+              <label>Short name</label>
+              <input type="text" name="label" id="add-label" required maxlength="120">
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label>When to measure</label>
+                <select name="evaluate_when" required>
+                  {% for val, label in evaluate_when_options %}
+                    <option value="{{ val }}" {% if val == 'rep_bottom' %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-field">
+                <label>Scoring</label>
+                <select name="severity" id="add-severity" required>
+                  {% for val, label in severity_options %}
+                    <option value="{{ val }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div data-fields="joint_angle" class="primitive-fields field-group" hidden>
+              <p class="field-group__title">Joints</p>
+              <div class="form-row form-row--3">
+                <div class="form-field">
+                  <label>Proximal</label>
+                  <select name="proximal">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_hip' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Angle at</label>
+                  <select name="vertex">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_knee' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Distal</label>
+                  <select name="distal">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_ankle' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div data-fields="axis_angle" class="primitive-fields field-group" hidden>
+              <p class="field-group__title">Segment &amp; reference</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label>From</label>
+                  <select name="seg_from">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'mid_hip' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>To</label>
+                  <select name="seg_to">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'mid_shoulder' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="form-field">
+                <label>Compared to</label>
+                <select name="reference_axis">
+                  {% for val, label in axis_options %}
+                    <option value="{{ val }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div data-fields="line_deviation" class="primitive-fields field-group" hidden>
+              <p class="field-group__title">Point vs line</p>
+              <div class="form-row form-row--3">
+                <div class="form-field">
+                  <label>Point</label>
+                  <select name="point">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_knee' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Line start</label>
+                  <select name="line_a">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_hip' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Line end</label>
+                  <select name="line_b">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_ankle' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label>Normalize by</label>
+                  <select name="normalize_by">
+                    {% for val, label in normalize_options %}
+                      <option value="{{ val }}" {% if val == 'hip_width' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Direction</label>
+                  <select name="direction">
+                    {% for val, label in direction_options %}
+                      <option value="{{ val }}" {% if val == 'inward' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div data-fields="distance_ratio" class="primitive-fields field-group" hidden>
+              <p class="field-group__title">Distance ÷ distance</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label>Numerator A</label>
+                  <select name="num_a">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'left_ankle' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Numerator B</label>
+                  <select name="num_b">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_ankle' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label>Denominator A</label>
+                  <select name="den_a">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'left_hip' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Denominator B</label>
+                  <select name="den_b">
+                    {% for val, label in landmark_options %}
+                      <option value="{{ val }}" {% if val == 'right_hip' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <fieldset class="field-group">
+              <legend>Target</legend>
+              <div class="form-field">
+                <select name="compare_op" class="compare-op" required>
+                  {% for val, label in compare_op_options %}
+                    <option value="{{ val }}" {% if val == 'between' %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-row compare-fields">
+                <div class="form-field compare-between">
+                  <label>Min</label>
+                  <input type="number" name="compare_min" step="any" value="75">
+                </div>
+                <div class="form-field compare-between">
+                  <label>Max</label>
+                  <input type="number" name="compare_max" step="any" value="120">
+                </div>
+                <div class="form-field compare-threshold" hidden>
+                  <label>Threshold</label>
+                  <input type="number" name="compare_threshold" step="any" value="45">
+                </div>
+              </div>
+            </fieldset>
+
+            <details class="advanced-block gate-advanced" hidden>
+              <summary>Advanced: only score when flexed</summary>
+              <div class="advanced-block__body">
+                <label class="checkbox-row">
+                  <input type="checkbox" name="use_gate" value="1" class="gate-toggle">
+                  Enable flexion gate
+                </label>
+                <div class="gate-fields" hidden>
+                  <div class="form-row form-row--3">
+                    <div class="form-field">
+                      <label>Proximal</label>
+                      <select name="gate_proximal">
+                        {% for val, label in landmark_options %}
+                          <option value="{{ val }}" {% if val == 'right_hip' %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label>Joint</label>
+                      <select name="gate_vertex">
+                        {% for val, label in landmark_options %}
+                          <option value="{{ val }}" {% if val == 'right_knee' %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label>Distal</label>
+                      <select name="gate_distal">
+                        {% for val, label in landmark_options %}
+                          <option value="{{ val }}" {% if val == 'right_ankle' %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-field">
+                    <label>Only when angle under (°)</label>
+                    <input type="number" name="gate_threshold" step="1" value="150">
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <button type="submit" class="btn btn-primary">Add check</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="step-nav">
+        <a class="btn btn-secondary" href="#step-a" data-goto-step="a">← Basics</a>
+        <a class="btn btn-primary" href="#step-c" data-goto-step="c">Next: review →</a>
+      </div>
+    </section>
+
+    {# -------- Step C -------- #}
+    <section id="step-c" class="card form-card card--wide builder-section" hidden>
+      <h2 class="section-title">3. Review</h2>
+
+      <div class="form-callout honesty-banner" role="note">
+        <strong>Thresholds you set here are clinical judgment — not AI-calibrated.</strong>
+        Preview on video before assigning.
+      </div>
+
+      {% if check_rows %}
+        <ol class="review-sentences">
+          {% for row in check_rows %}
+            <li>
+              <strong>{{ row.check.label }}</strong>
+              <p>{{ row.sentence }}</p>
+              {% if row.warnings %}
+                <ul class="check-warnings">
+                  {% for w in row.warnings %}
+                    <li>{{ w }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted">Add at least one check before previewing.</p>
+      {% endif %}
+
+      <div class="review-actions">
+        {% if check_rows and exercise.status != 'archived' %}
+          <a class="btn btn-primary" href="{{ url_for('custom_exercises.preview_form', exercise_id=exercise.id) }}">
+            Preview with video
+          </a>
+        {% else %}
+          <button type="button" class="btn btn-primary" disabled>
+            Preview with video
+          </button>
+        {% endif %}
+
+        {% if can_publish %}
+          <form method="post" action="{{ url_for('custom_exercises.publish_exercise', exercise_id=exercise.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-primary">Publish</button>
+          </form>
+        {% elif exercise.status == 'ready' %}
+          <span class="badge badge-pass">Published</span>
+        {% elif has_preview_pass %}
+          <span class="hint">Preview passed — publish when ready.</span>
+        {% elif check_rows %}
+          <span class="hint">Preview on video, then publish to assign.</span>
+        {% endif %}
+      </div>
+
+      {% if has_preview_pass and exercise.preview_passed_at %}
+        <p class="muted">Last successful preview: {{ exercise.preview_passed_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+      {% endif %}
+
+      <div class="step-nav">
+        <a class="btn btn-secondary" href="#step-b" data-goto-step="b">← Checks</a>
+      </div>
+
+      <form method="post" action="{{ url_for('custom_exercises.archive_exercise', exercise_id=exercise.id) }}" class="archive-form">
+        <button type="submit" class="btn btn-danger" onclick="return confirm('Archive this exercise?');">Archive</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='custom_exercise_builder.js') }}"></script>
+{% endblock %}

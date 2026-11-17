@@ -1,0 +1,18 @@
+.env
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.db
+*.sqlite3
+node_modules/
+.DS_Store
+*.mp4
+*.mov
+
+# Large / generated / private data
+datasets/
+uploads/
+output*/
+instance/

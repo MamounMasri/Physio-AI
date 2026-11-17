@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block title %}Submit exercise — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Submit exercise video</h1>
+  {% if assignment %}
+    <p class="page-intro" id="submit-intro">
+      Completing program #{{ assignment.id }}:
+      <strong>{{ exercise_labels.get(assignment.exercise_name, assignment.exercise_name) }}</strong>
+      {% if assignment.frequency_per_week %}
+        ({{ assignment.frequency_per_week }}×/week)
+      {% endif %}
+    </p>
+    {% if assignment.instructions %}
+      <div class="card">
+        <h2 class="section-title">Physio instructions</h2>
+        <div class="physio-notes-display">{{ assignment.instructions }}</div>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="page-intro" id="submit-intro">{{ upload_hints.intro }}</p>
+  {% endif %}
+
+  <div class="card form-card card--wide">
+    <form method="post" action="{{ url_for('patient.submit') }}" enctype="multipart/form-data" class="form"
+          id="submit-form"
+          data-exercise="{{ selected_exercise }}"
+          data-locked="{{ 'true' if assignment else 'false' }}">
+      {% if assignment %}
+        <input type="hidden" name="assignment_id" value="{{ assignment.id }}">
+        <div class="form-field">
+          <label for="exercise_name_display">Exercise</label>
+          {# Display label only — the real key lives on #exercise_name (hidden).
+             Never put the display name on id="exercise_name" or JS will mis-detect. #}
+          <input type="text" id="exercise_name_display"
+                 value="{{ exercise_labels.get(assignment.exercise_name, assignment.exercise_name) }}"
+                 disabled>
+          <input type="hidden" id="exercise_name" name="exercise_name"
+                 value="{{ assignment.exercise_name }}">
+          <span class="hint">Locked to this assignment</span>
+        </div>
+      {% else %}
+        <div class="form-field">
+          <label for="exercise_name">Exercise</label>
+          <select id="exercise_name" name="exercise_name" required>
+            {% for ex in exercises %}
+              <option value="{{ ex }}" {% if ex == selected_exercise %}selected{% endif %}>{{ exercise_labels.get(ex, ex) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+
+      <div id="plank-filming-tip" class="form-callout" {% if selected_exercise != 'plank' %}hidden{% endif %}>
+        <strong>Filming tip (plank):</strong>
+        Use <strong>landscape</strong> orientation, camera at about <strong>hip height</strong>,
+        <strong>true side-on</strong> (not a 3/4 angle), and keep the phone roughly
+        <strong>level</strong>. Portrait, elevated, or diagonal framing can bias the
+        spine-alignment measurement even when form is good.
+      </div>
+
+      <div id="sts-filming-tip" class="form-callout" {% if selected_exercise != 'sit_to_stand' %}hidden{% endif %}>
+        <strong>Filming tip (sit to stand):</strong>
+        Side view only. Film landscape, camera at about hip height, true side-on.
+        Keep the full torso and both legs in frame from seated through standing.
+        The active check is forward torso lean vs vertical.
+      </div>
+
+      <div id="aslr-filming-tip" class="form-callout" {% if selected_exercise != 'standing_aslr' %}hidden{% endif %}>
+        <strong>Filming tip (standing ASLR):</strong>
+        Side view only. Landscape, hip-height, true side-on. Keep stance leg,
+        raised leg, and torso visible. Form checks are not scored yet — film
+        good and deliberately suboptimal reps for calibration.
+      </div>
+
+      <div id="abd-filming-tip" class="form-callout" {% if selected_exercise != 'standing_shoulder_abduction' %}hidden{% endif %}>
+        <strong>Filming tip (standing shoulder abduction):</strong>
+        Front view only. Landscape, camera at about chest height, true front-on
+        (not 3/4). Keep both arms and torso in frame from hanging to overhead.
+        Raise one arm out to the side; the active check is peak arm raise height.
+      </div>
+
+      <div id="side-lunge-filming-tip" class="form-callout" {% if selected_exercise != 'side_lunge' %}hidden{% endif %}>
+        <strong>Filming tip (side lunge):</strong>
+        Front view only. Landscape, camera at about hip height, true front-on
+        (not 3/4). Keep hips, knees, and both feet in frame through each lateral
+        step. Active checks: working-knee depth and knee alignment at the bottom;
+        lateral step size is shown as an informational metric (not pass/fail).
+      </div>
+
+      <div id="ext-filming-tip" class="form-callout" {% if selected_exercise != 'standing_shoulder_extension' %}hidden{% endif %}>
+        <strong>Filming tip (standing shoulder extension):</strong>
+        Side view only. Landscape, camera at about chest height, true side-on.
+        Move the arm <em>behind</em> the body (not out to the side). Keep the
+        full arm and torso in frame. Active check: peak extension angle.
+      </div>
+
+      <div id="pushup-filming-tip" class="form-callout" {% if selected_exercise != 'push_up' %}hidden{% endif %}>
+        <strong>Filming tip (push-up):</strong>
+        Side view only — stand the camera beside the table or incline so we see
+        your body line and elbow bend (profile), not from the front. Landscape,
+        about hip-to-chest height. Hands on the surface, feet on the floor.
+        Keep shoulder–hip–ankle and both arms in frame. Stay true side-on /
+        profile for the whole set — drifting toward a rear-facing angle
+        collapses elbow tracking and those reps are skipped. Primary check:
+        body-line straightness; elbow depth is a secondary pass/fail check
+        (moderate confidence).
+      </div>
+
+      <div id="armvw-filming-tip" class="form-callout" {% if selected_exercise != 'arm_vw' %}hidden{% endif %}>
+        <strong>Filming tip (Shoulder Y-W Raise):</strong>
+        Front view only — stand <em>true front-on</em> (square to the camera),
+        not angled or half-profile. Landscape, about chest height. Keep both
+        arms and the torso in frame through each V↔W cycle (arms overhead →
+        elbows down / hands up → overhead). Primary check: even elbows at W;
+        secondary: hands stay up at W.
+      </div>
+
+      <div id="scapularw-filming-tip" class="form-callout" {% if selected_exercise != 'scapular_w' %}hidden{% endif %}>
+        <strong>Filming tip (Scapular W Raise):</strong>
+        Front view only — stand <em>true front-on</em> (square to the camera),
+        not angled or half-profile. Landscape, about chest height. Start with
+        arms relaxed / extended, then pull into a W (goalpost): elbows bend
+        down and back, squeeze the shoulder blades together, release, and
+        repeat. Keep both arms and the torso in frame. Primary check: even
+        elbows at W; secondary: hands stay up at W.
+      </div>
+
+      <div id="target-angle-field" class="form-field" {% if not show_target_angle %}hidden{% endif %}>
+        <label for="target_angle" id="target-angle-label">
+          {{ (target_angle_meta.form_label if target_angle_meta else 'Target peak angle (degrees)') }}
+        </label>
+        {% if assignment and assignment.target_angle is not none %}
+          <span class="hint" id="target-angle-hint" hidden>
+            {{ target_angle_meta.form_hint if target_angle_meta else '' }}
+          </span>
+          <input
+            type="number"
+            id="target_angle"
+            name="target_angle"
+            min="0"
+            max="180"
+            step="1"
+            value="{{ assignment.target_angle | int }}"
+            disabled
+          >
+          <span class="hint" id="target-angle-locked">
+            Using physio-assigned target: {{ assignment.target_angle | int }}° (cannot be overridden).
+          </span>
+        {% else %}
+          <span class="hint" id="target-angle-hint">
+            {{ target_angle_meta.form_hint if target_angle_meta else '' }}
+          </span>
+          <input
+            type="number"
+            id="target_angle"
+            name="target_angle"
+            min="0"
+            max="180"
+            step="1"
+            placeholder="e.g. 150"
+            {% if not show_target_angle %}disabled{% endif %}
+          >
+          <span class="hint" id="target-angle-locked" hidden></span>
+        {% endif %}
+      </div>
+
+      <div id="side-upload-group" class="form-field upload-group" {% if not show_side_upload %}hidden{% endif %}>
+        <label for="side_video">Side view</label>
+        <span class="hint" id="side-hint">{{ upload_hints.side }}</span>
+        <input type="file" id="side_video" name="side_video" accept="video/*"
+               {% if not show_side_upload %}disabled{% endif %}>
+      </div>
+
+      <div id="front-upload-group" class="form-field upload-group" {% if not show_front_upload %}hidden{% endif %}>
+        <label for="front_video">Front view</label>
+        <span class="hint" id="front-hint">{{ upload_hints.front }}</span>
+        <input type="file" id="front_video" name="front_video" accept="video/*"
+               {% if not show_front_upload %}disabled{% endif %}>
+      </div>
+
+      <fieldset class="form-field scale-field">
+        <legend>Pain during exercise <span class="optional-tag">(optional)</span></legend>
+        <span class="hint">0 = none · 10 = worst possible. Skip if you prefer not to report.</span>
+        <div class="scale-buttons" role="radiogroup" aria-label="Pain during exercise">
+          {% for i in range(11) %}
+            <label class="scale-btn">
+              <input type="radio" name="pain_level" value="{{ i }}">
+              <span>{{ i }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary scale-clear" data-scale="pain_level">Clear</button>
+      </fieldset>
+
+      <fieldset class="form-field scale-field">
+        <legend>Difficulty <span class="optional-tag">(optional)</span></legend>
+        <span class="hint">0 = very easy · 10 = couldn't complete. Skip if you prefer not to report.</span>
+        <div class="scale-buttons" role="radiogroup" aria-label="Difficulty">
+          {% for i in range(11) %}
+            <label class="scale-btn">
+              <input type="radio" name="difficulty_level" value="{{ i }}">
+              <span>{{ i }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary scale-clear" data-scale="difficulty_level">Clear</button>
+      </fieldset>
+
+      <button type="submit" class="btn btn-primary">Upload and analyze</button>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById("submit-form");
+      var exerciseInput = document.getElementById("exercise_name");
+      var intro = document.getElementById("submit-intro");
+      var sideGroup = document.getElementById("side-upload-group");
+      var frontGroup = document.getElementById("front-upload-group");
+      var sideHint = document.getElementById("side-hint");
+      var frontHint = document.getElementById("front-hint");
+      var sideInput = document.getElementById("side_video");
+      var frontInput = document.getElementById("front_video");
+      var tips = {
+        plank: document.getElementById("plank-filming-tip"),
+        sit_to_stand: document.getElementById("sts-filming-tip"),
+        standing_aslr: document.getElementById("aslr-filming-tip"),
+        standing_shoulder_abduction: document.getElementById("abd-filming-tip"),
+        side_lunge: document.getElementById("side-lunge-filming-tip"),
+        standing_shoulder_extension: document.getElementById("ext-filming-tip"),
+        push_up: document.getElementById("pushup-filming-tip"),
+        arm_vw: document.getElementById("armvw-filming-tip"),
+        scapular_w: document.getElementById("scapularw-filming-tip"),
+      };
+      var locked = form && form.getAttribute("data-locked") === "true";
+      var sideOnly = {{ side_only_exercises | tojson }};
+      var frontOnly = {{ front_only_exercises | tojson }};
+      var hintsByExercise = {{ upload_hints_by_exercise | tojson }};
+      var assignmentTarget = {{ (assignment.target_angle if assignment and assignment.target_angle is not none else none) | tojson }};
+      var targetExercises = {{ target_angle_exercises | tojson }};
+      var targetLabels = {{ target_angle_labels | tojson }};
+      var targetHints = {{ target_angle_hints | tojson }};
+      var targetField = document.getElementById("target-angle-field");
+      var targetInput = document.getElementById("target_angle");
+      var targetLabel = document.getElementById("target-angle-label");
+      var targetHint = document.getElementById("target-angle-hint");
+      var targetLocked = document.getElementById("target-angle-locked");
+
+      function currentExercise() {
+        // Always read the key from #exercise_name (hidden input or <select>),
+        // never from a display-only label field.
+        if (!exerciseInput) return "";
+        return String(exerciseInput.value || "").trim().toLowerCase();
+      }
+
+      function hideTips() {
+        Object.keys(tips).forEach(function (k) {
+          if (tips[k]) tips[k].hidden = true;
+        });
+      }
+
+      function setGroupVisible(group, input, visible) {
+        if (!group || !input) return;
+        group.hidden = !visible;
+        input.disabled = !visible;
+        if (!visible) input.value = "";
+      }
+
+      function syncTargetAngle(ex) {
+        if (!targetField || !targetInput) return;
+        var show = targetExercises.indexOf(ex) !== -1;
+        targetField.hidden = !show;
+        if (!show) {
+          targetInput.disabled = true;
+          return;
+        }
+        if (targetLabel && targetLabels[ex]) {
+          targetLabel.textContent = targetLabels[ex];
+        }
+        if (assignmentTarget !== null && assignmentTarget !== undefined) {
+          targetInput.disabled = true;
+          targetInput.value = assignmentTarget;
+          if (targetHint) targetHint.hidden = true;
+          if (targetLocked) {
+            targetLocked.hidden = false;
+            targetLocked.textContent =
+              "Using physio-assigned target: " + assignmentTarget + "° (cannot be overridden).";
+          }
+        } else {
+          targetInput.disabled = false;
+          if (targetHint) {
+            targetHint.hidden = false;
+            if (targetHints[ex]) targetHint.textContent = targetHints[ex];
+          }
+          if (targetLocked) targetLocked.hidden = true;
+        }
+      }
+
+      function syncHints() {
+        var ex = currentExercise();
+        var hints = hintsByExercise[ex] || hintsByExercise.squat;
+        hideTips();
+
+        var showSide = true;
+        var showFront = true;
+        if (sideOnly.indexOf(ex) !== -1) {
+          showSide = true;
+          showFront = false;
+        } else if (frontOnly.indexOf(ex) !== -1) {
+          showSide = false;
+          showFront = true;
+        }
+
+        setGroupVisible(sideGroup, sideInput, showSide);
+        setGroupVisible(frontGroup, frontInput, showFront);
+
+        if (sideHint && hints) sideHint.textContent = hints.side;
+        if (frontHint && hints) frontHint.textContent = hints.front;
+        if (intro && hints && !locked) intro.textContent = hints.intro;
+
+        if (tips[ex]) tips[ex].hidden = false;
+        syncTargetAngle(ex);
+        if (form) form.setAttribute("data-exercise", ex);
+      }
+
+      if (exerciseInput && exerciseInput.tagName === "SELECT" && !locked) {
+        exerciseInput.addEventListener("change", syncHints);
+      }
+      syncHints();
+
+      document.querySelectorAll(".scale-clear").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var name = btn.getAttribute("data-scale");
+          if (!name) return;
+          document.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
+            input.checked = false;
+          });
+        });
+      });
+    })();
+  </script>
+{% endblock %}

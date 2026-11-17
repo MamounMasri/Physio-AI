@@ -1,0 +1,75 @@
+{# Progress trend chart — Chart.js via CDN. viewer: "patient" | "physio" #}
+{% macro trend_chart_section(exercises, data_url, viewer='patient', heading=None) %}
+  {% set heading = heading or ('Your progress' if viewer == 'patient' else 'Progress trends') %}
+  <section class="card card--wide trend-section" aria-labelledby="trend-heading">
+    <div class="trend-section__header">
+      <h2 id="trend-heading" class="section-title">{{ heading }}</h2>
+      <div class="trend-section__pickers">
+        {% if exercises|length > 1 %}
+          <label class="trend-chart__picker" for="trend-exercise-select">
+            <span class="trend-chart__picker-label">Exercise</span>
+            <select id="trend-exercise-select" class="trend-chart__select trend-chart__select--exercise" aria-label="Choose exercise">
+              {% for ex in exercises %}
+                <option value="{{ ex }}">{{ ex | exercise_label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endif %}
+        <label class="trend-chart__picker trend-chart__picker--metric" for="trend-metric-select" hidden>
+          <span class="trend-chart__picker-label">Metric</span>
+          <select id="trend-metric-select" class="trend-chart__select trend-chart__select--metric" aria-label="Choose metric">
+            <option value="form">Form</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    {% if exercises %}
+      <p class="trend-section__intro text-secondary">
+        {% if viewer == 'patient' %}
+          Track form, pain, or difficulty over time. Filled dots are program submissions; open dots are free practice.
+        {% else %}
+          Form metric, pain, or difficulty over time. Filled dots = linked to a program; open = free submit.
+        {% endif %}
+      </p>
+      <div
+        class="trend-chart"
+        data-url="{{ data_url }}"
+        data-exercise="{{ exercises[0] }}"
+        data-metric="form"
+        role="region"
+        aria-label="{{ heading }}"
+      >
+        <div class="trend-chart__plot">
+          <canvas class="trend-chart__canvas" height="220" aria-label="Progress line chart"></canvas>
+          <p class="trend-chart__empty" hidden>No processed submissions yet for this exercise.</p>
+          <p class="trend-chart__need-more" hidden>
+            {% if viewer == 'patient' %}
+              One session logged so far — submit again to see your trend line.
+            {% else %}
+              One data point so far — more submissions needed to show a trend.
+            {% endif %}
+          </p>
+        </div>
+        <p class="trend-chart__meta text-secondary"></p>
+        <div class="trend-chart__legend" aria-hidden="true">
+          <span class="trend-chart__legend-item"><span class="trend-chart__dot trend-chart__dot--linked"></span> Program</span>
+          <span class="trend-chart__legend-item"><span class="trend-chart__dot trend-chart__dot--free"></span> Free submit</span>
+        </div>
+      </div>
+    {% else %}
+      <p class="text-secondary">
+        {% if viewer == 'patient' %}
+          Complete a few exercises to see your progress charts here.
+        {% else %}
+          No processed submissions with trend metrics yet.
+        {% endif %}
+      </p>
+    {% endif %}
+  </section>
+
+  {% if exercises %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    <script src="{{ url_for('static', filename='trend_charts.js') }}" defer></script>
+  {% endif %}
+{% endmacro %}

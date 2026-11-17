@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Messages — Physio AI{% endblock %}
+
+{% block content %}
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">Messages</h1>
+      <p class="page-intro page-intro--flush">
+        Conversations with your patients
+        {% if total_unread %}
+          · <span class="badge badge-unread">{{ total_unread }} unread</span>
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if threads %}
+    <div class="card card--wide message-inbox">
+      <ul class="message-inbox__list">
+        {% for t in threads %}
+          <li class="message-inbox__item {% if t.unread %}message-inbox__item--unread{% endif %}">
+            <a href="{{ url_for('messages.physio_thread', patient_id=t.patient.id) }}" class="message-inbox__link">
+              <div class="message-inbox__top">
+                <span class="message-inbox__name">{{ t.patient.name }}</span>
+                {% if t.unread %}
+                  <span class="badge badge-unread">{{ t.unread }}</span>
+                {% endif %}
+              </div>
+              <div class="message-inbox__bottom">
+                <p class="message-inbox__preview">
+                  {% if t.last_preview %}
+                    {{ t.last_preview }}
+                  {% else %}
+                    <span class="text-secondary">No messages yet — start the conversation</span>
+                  {% endif %}
+                </p>
+                {% if t.last_at_relative %}
+                  <time class="message-inbox__meta" datetime="{{ t.last_at.isoformat() if t.last_at else '' }}">{{ t.last_at_relative }}</time>
+                {% endif %}
+              </div>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="empty-state">
+        <p>No patients on your roster yet. Messages will appear here once patients are assigned to you.</p>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,114 @@
+{# Shared progress / activity card — patient dashboard + physio patient detail.
+   viewer: "patient" | "physio" — tweaks empty-state copy only. #}
+{% macro progress_card(progress, viewer='patient', heading=None) %}
+  {% set heading = heading or ('Your activity' if viewer == 'patient' else 'Activity') %}
+  <section class="card progress-card" aria-labelledby="progress-heading">
+    <div class="progress-card__header">
+      <h2 id="progress-heading" class="section-title">{{ heading }}</h2>
+      {% if progress.streak.current > 0 %}
+        <p class="progress-streak" aria-label="Current streak {{ progress.streak.current }} days">
+          <svg class="brand-mark progress-streak__mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+            <path class="brand-mark__bone" d="M5 22 L14 14 L23 7"/>
+            <circle cx="14" cy="14" r="2.25" fill="currentColor"/>
+            <path class="brand-mark__arc" d="M9.5 18.5 A7 7 0 0 1 19.5 10.5"/>
+          </svg>
+          <span class="progress-streak__value">{{ progress.streak.current }}</span>
+          <span class="progress-streak__unit">day{% if progress.streak.current != 1 %}s{% endif %} in a row</span>
+        </p>
+      {% else %}
+        <p class="progress-streak progress-streak--empty">
+          {% if viewer == 'physio' %}
+            {% if progress.activity.days_since_last is none %}
+              No submissions yet
+            {% elif progress.activity.days_since_last == 0 %}
+              No active streak
+            {% else %}
+              No activity in {{ progress.activity.days_since_last }} day{% if progress.activity.days_since_last != 1 %}s{% endif %}
+            {% endif %}
+          {% else %}
+            Complete an exercise to start your streak
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="progress-cal" role="list" aria-label="Last {{ progress.meta.history_days }} days">
+      {% for day in progress.history %}
+        <div
+          class="progress-cal__day {% if day.has_submission %}is-active{% else %}is-idle{% endif %} {% if day.is_today %}is-today{% endif %}"
+          role="listitem"
+          title="{{ day.date }}{% if day.has_submission %} — {{ day.submission_count }} submission{% if day.submission_count != 1 %}s{% endif %}{% else %} — no submission{% endif %}"
+          aria-label="{{ day.date }}{% if day.has_submission %}: {{ day.submission_count }} submission{% if day.submission_count != 1 %}s{% endif %}{% else %}: no submission{% endif %}"
+        >
+          <span class="progress-cal__dow">{{ day.label[0] }}</span>
+          <span class="progress-cal__dot" aria-hidden="true"></span>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="progress-stats">
+      <div class="progress-stat">
+        <span class="progress-stat__value">{{ progress.counts.week }}</span>
+        <span class="progress-stat__label">this week</span>
+      </div>
+      <div class="progress-stat">
+        <span class="progress-stat__value">{{ progress.counts.month }}</span>
+        <span class="progress-stat__label">this month</span>
+      </div>
+      <div class="progress-stat">
+        <span class="progress-stat__value">{{ progress.streak.longest }}</span>
+        <span class="progress-stat__label">longest streak</span>
+      </div>
+      <div class="progress-stat">
+        {% set a30 = progress.assignments.last_30_days %}
+        {% if a30.total > 0 %}
+          <span class="progress-stat__value">{{ a30.completed }}/{{ a30.total }}</span>
+          <span class="progress-stat__label">programs ended <span class="text-secondary">(30 days)</span></span>
+        {% else %}
+          {% set a = progress.assignments.all_time %}
+          {% if a.total > 0 %}
+            <span class="progress-stat__value">{{ a.completed }}/{{ a.total }}</span>
+            <span class="progress-stat__label">programs ended</span>
+          {% else %}
+            <span class="progress-stat__value">—</span>
+            <span class="progress-stat__label">no programs yet</span>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if progress.programs %}
+      <div class="progress-programs">
+        <h3 class="progress-programs__heading">This week’s programs</h3>
+        <ul class="progress-programs__list">
+          {% for p in progress.programs %}
+            <li class="progress-programs__item">
+              <span class="progress-programs__name">{{ p.exercise_name | exercise_label }}</span>
+              <span class="progress-programs__count">{{ p.done }}/{{ p.target }}</span>
+              {% if p.state == 'behind' %}
+                <span class="badge badge-behind">Behind</span>
+              {% else %}
+                <span class="badge badge-on_track">On track</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro progress_cal_compact(progress, days=14) %}
+  {% set hist = progress.history[-days:] if progress.history|length > days else progress.history %}
+  <div class="progress-cal progress-cal--compact" role="list" aria-label="Last {{ hist|length }} days">
+    {% for day in hist %}
+      <div
+        class="progress-cal__day {% if day.has_submission %}is-active{% else %}is-idle{% endif %} {% if day.is_today %}is-today{% endif %}"
+        role="listitem"
+        title="{{ day.date }}{% if day.has_submission %} — activity{% else %} — none{% endif %}"
+      >
+        <span class="progress-cal__dot" aria-hidden="true"></span>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}

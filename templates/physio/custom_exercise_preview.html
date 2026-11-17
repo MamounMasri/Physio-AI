@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Preview — {{ exercise.display_name }}{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Preview: {{ exercise.display_name }}</h1>
+  <p class="page-intro">
+    Run the same analysis pipeline patients will use. A successful run unlocks Publish.
+    Required camera: <strong>{{ exercise.required_view }}</strong> view.
+  </p>
+
+  <div class="form-callout honesty-banner">
+    <strong>Physio-set thresholds.</strong>
+    Preview uses your draft checks exactly — clinical judgment, not AI-calibrated.
+  </div>
+
+  {% if not exercise.checks %}
+    <div class="card">
+      <p>Add at least one form check before previewing.</p>
+      <a class="btn btn-secondary" href="{{ url_for('custom_exercises.edit_exercise', exercise_id=exercise.id) }}#step-b">← Back to checks</a>
+    </div>
+  {% else %}
+    <div class="card form-card card--wide">
+      <h2 class="section-title">Upload a short clip</h2>
+      <form method="post" enctype="multipart/form-data" class="form"
+            action="{{ url_for('custom_exercises.run_preview', exercise_id=exercise.id) }}">
+        <input type="hidden" name="source" value="upload">
+        <div class="form-field">
+          <label for="preview_video">{{ exercise.required_view|capitalize }}-view video (MP4, MOV, AVI, WebM)</label>
+          <input type="file" id="preview_video" name="preview_video" accept="video/*" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Run preview</button>
+      </form>
+    </div>
+
+    {% if recent_sources %}
+      <div class="card form-card card--wide">
+        <h2 class="section-title">Or use a recent patient submission</h2>
+        <p class="muted">Videos from your patients that include a {{ exercise.required_view }} recording.</p>
+        <form method="post" class="form"
+              action="{{ url_for('custom_exercises.run_preview', exercise_id=exercise.id) }}">
+          <input type="hidden" name="source" value="submission">
+          <div class="form-field">
+            <label for="submission_id">Submission</label>
+            <select id="submission_id" name="submission_id" required>
+              {% for row in recent_sources %}
+                <option value="{{ row.submission.id }}">
+                  #{{ row.submission.id }} · {{ row.patient_name }} ·
+                  {{ row.submission.exercise_name | exercise_label }} ·
+                  {{ row.submission.created_at.strftime('%Y-%m-%d %H:%M') }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary">Run preview from submission</button>
+        </form>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <a class="back-link" href="{{ url_for('custom_exercises.edit_exercise', exercise_id=exercise.id) }}#step-c">← Back to review</a>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros/progress.html" import progress_card %}
+{% from "macros/trend_chart.html" import trend_chart_section %}
+
+{% block title %}Dashboard — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Dashboard</h1>
+  <p class="page-intro">Hello {{ current_user.name }} — signed in as <strong>{{ current_user.role }}</strong>.</p>
+
+  {# Progress sits above actions: first thing patients see after login,
+     before choosing what to do. Assignments page stays task-focused. #}
+  {% if current_user.role == 'patient' and progress %}
+    {{ progress_card(progress, viewer='patient') }}
+    {% if trend_exercises and trend_data_url %}
+      {{ trend_chart_section(trend_exercises, trend_data_url, viewer='patient', heading='Your progress') }}
+    {% endif %}
+  {% endif %}
+
+  <div class="action-grid">
+    {% if current_user.role == 'patient' %}
+      <a href="{{ url_for('patient.assignments') }}" class="action-card">
+        <p class="action-card__title">Assigned exercises</p>
+        <p class="action-card__desc">See what your physio asked you to do</p>
+      </a>
+      <a href="{{ url_for('patient.submit') }}" class="action-card">
+        <p class="action-card__title">Submit exercise video</p>
+        <p class="action-card__desc">Upload side and/or front view for analysis</p>
+      </a>
+      <a href="{{ url_for('patient.my_submissions') }}" class="action-card">
+        <p class="action-card__title">My submissions</p>
+        <p class="action-card__desc">View past results and physio feedback</p>
+      </a>
+    {% elif current_user.role == 'physio' %}
+      <a href="{{ url_for('physio.patients') }}" class="action-card">
+        <p class="action-card__title">My patients</p>
+        <p class="action-card__desc">Assign exercises and view patient history</p>
+      </a>
+      <a href="{{ url_for('physio.dashboard') }}" class="action-card">
+        <p class="action-card__title">Review submissions</p>
+        <p class="action-card__desc">Review patient exercises and leave notes</p>
+      </a>
+    {% endif %}
+  </div>
+{% endblock %}

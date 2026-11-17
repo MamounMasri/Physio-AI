@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Messages with {{ counterpart.name }} — Physio AI{% endblock %}
+
+{% block content %}
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">{{ counterpart.name }}</h1>
+      <p class="page-intro page-intro--flush">
+        {% if counterpart_role == 'physio' %}
+          Your physiotherapist
+        {% else %}
+          Patient · {{ counterpart.email }}
+        {% endif %}
+      </p>
+    </div>
+    {% if current_user.role == 'physio' %}
+      <a class="btn btn-secondary" href="{{ url_for('messages.inbox') }}">All messages</a>
+    {% endif %}
+  </div>
+
+  <div
+    class="card card--wide chat-panel"
+    id="chat-panel"
+    data-poll-url="{{ poll_url }}"
+    data-send-url="{{ send_url }}"
+    data-references-url="{{ references_url }}"
+    data-patient-id="{{ patient_id }}"
+    data-last-id="{{ last_message_id }}"
+    data-viewer-id="{{ viewer_id }}"
+    data-counterpart-name="{{ counterpart.name }}"
+    data-counterpart-role="{{ counterpart_role }}"
+  >
+    <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
+    <script type="application/json" id="chat-bootstrap">{{ messages_payload|tojson }}</script>
+
+    <form
+      class="chat-compose"
+      id="chat-compose"
+      method="post"
+      action="{{ send_url }}"
+      enctype="multipart/form-data"
+    >
+      <input type="hidden" name="patient_id" value="{{ patient_id }}">
+      <input type="hidden" name="format" value="json" id="chat-format">
+      <input type="hidden" name="reference_type" id="chat-ref-type" value="">
+      <input type="hidden" name="reference_id" id="chat-ref-id" value="">
+
+      <div class="chat-compose__main">
+        <label class="visually-hidden" for="chat-body">Message</label>
+        <textarea
+          id="chat-body"
+          name="body"
+          rows="1"
+          maxlength="4000"
+          placeholder="Write a message…"
+          aria-label="Message"
+        ></textarea>
+        <button type="submit" class="btn btn-primary" id="chat-send" disabled>Send</button>
+      </div>
+
+      <div class="chat-compose__tools">
+        <button type="button" class="btn btn-secondary btn-sm" id="chat-ref-btn">
+          Attach reference
+        </button>
+        <label class="chat-compose__photo-btn btn btn-secondary btn-sm">
+          Add photo
+          <input
+            type="file"
+            id="chat-photo"
+            name="photo"
+            accept="image/*"
+            class="visually-hidden"
+          >
+        </label>
+        <div class="chat-compose__chips" id="chat-compose-chips" hidden></div>
+      </div>
+
+      <div class="chat-ref-picker" id="chat-ref-picker" hidden>
+        <div class="chat-ref-picker__header">
+          <span>Attach a reference</span>
+          <button type="button" class="link-btn" id="chat-ref-close">Close</button>
+        </div>
+        <div class="chat-ref-picker__body" id="chat-ref-picker-body">
+          <p class="text-secondary">Loading…</p>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  {% if current_user.role == 'physio' %}
+    <a class="back-link" href="{{ url_for('physio.patient_detail', patient_id=patient_id) }}">← Back to patient</a>
+  {% else %}
+    <a class="back-link" href="{{ url_for('dashboard') }}">← Back to dashboard</a>
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='messaging.js') }}" defer></script>
+{% endblock %}

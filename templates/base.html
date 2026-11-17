@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Physio AI{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <h1>
+        <a href="{{ url_for('index') }}" aria-label="Physio AI home">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+            {# Two bones meeting at a joint + arc — the product’s angle measurement #}
+            <path class="brand-mark__bone" d="M5 22 L14 14 L23 7"/>
+            <circle cx="14" cy="14" r="2.25" fill="currentColor"/>
+            <path class="brand-mark__arc" d="M9.5 18.5 A7 7 0 0 1 19.5 10.5"/>
+          </svg>
+          <span>Physio AI</span>
+        </a>
+      </h1>
+      <nav class="site-nav">
+        {% if current_user.is_authenticated %}
+          <span class="site-nav__user">{{ current_user.name }} · {{ current_user.role }}</span>
+          <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}is-active{% endif %}">Dashboard</a>
+          {% if current_user.role == 'patient' %}
+            <a href="{{ url_for('patient.assignments') }}" class="{% if request.endpoint == 'patient.assignments' %}is-active{% endif %}">Assignments</a>
+            <a href="{{ url_for('patient.submit') }}" class="{% if request.endpoint == 'patient.submit' %}is-active{% endif %}">Submit</a>
+            <a href="{{ url_for('patient.my_submissions') }}" class="{% if request.endpoint in ['patient.my_submissions', 'patient.view_submission'] %}is-active{% endif %}">My submissions</a>
+            <a href="{{ url_for('messages.inbox') }}" class="{% if request.endpoint in ['messages.inbox', 'messages.thread'] %}is-active{% endif %}">
+              Messages{% if unread_message_count %}<span class="nav-unread" aria-label="{{ unread_message_count }} unread">{{ unread_message_count }}</span>{% endif %}
+            </a>
+          {% elif current_user.role == 'physio' %}
+            <a href="{{ url_for('physio.patients') }}" class="{% if request.endpoint in ['physio.patients', 'physio.patient_detail', 'physio.assign_exercise'] %}is-active{% endif %}">Patients</a>
+            <a href="{{ url_for('physio.dashboard') }}" class="{% if request.endpoint in ['physio.dashboard', 'physio.review'] %}is-active{% endif %}">Review</a>
+            <a href="{{ url_for('custom_exercises.list_exercises') }}" class="{% if request.endpoint and request.endpoint.startswith('custom_exercises.') %}is-active{% endif %}">Custom exercises</a>
+            <a href="{{ url_for('messages.inbox') }}" class="{% if request.endpoint in ['messages.inbox', 'messages.physio_thread'] %}is-active{% endif %}">
+              Messages{% if unread_message_count %}<span class="nav-unread" aria-label="{{ unread_message_count }} unread">{{ unread_message_count }}</span>{% endif %}
+            </a>
+          {% endif %}
+          <a href="{{ url_for('auth.logout') }}">Logout</a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="{% if request.endpoint == 'auth.login' %}is-active{% endif %}">Login</a>
+          <a href="{{ url_for('auth.signup') }}" class="{% if request.endpoint == 'auth.signup' %}is-active{% endif %}">Sign up</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-messages">
+          {% for category, message in messages %}
+            <li class="flash {{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

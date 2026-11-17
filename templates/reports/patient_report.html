@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Patient Report — {{ patient.name }}</title>
+  <style>{{ report_css | safe }}</style>
+</head>
+<body>
+  <header class="report-header">
+    <div class="report-header__brand">Physio AI</div>
+    <h1 class="report-title">Patient Progress Report</h1>
+    <dl class="report-meta">
+      <div class="report-meta__row">
+        <dt>Patient</dt>
+        <dd>{{ patient.name }} ({{ patient.email }})</dd>
+      </div>
+      <div class="report-meta__row">
+        <dt>Physiotherapist</dt>
+        <dd>{{ physio.name }}</dd>
+      </div>
+      <div class="report-meta__row">
+        <dt>Report period</dt>
+        <dd>{{ start_date.strftime('%B %d, %Y') }} – {{ end_date.strftime('%B %d, %Y') }}</dd>
+      </div>
+      <div class="report-meta__row">
+        <dt>Generated</dt>
+        <dd>{{ generated_at.strftime('%B %d, %Y %H:%M %Z') }}</dd>
+      </div>
+    </dl>
+  </header>
+
+  <section class="report-section">
+    <h2>Adherence summary</h2>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <span class="stat-card__value">{{ range_counts.submissions }}</span>
+        <span class="stat-card__label">Submissions in period</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__value">{{ range_counts.active_days }}</span>
+        <span class="stat-card__label">Active days</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__value">{{ progress.streak.current }}</span>
+        <span class="stat-card__label">Current streak (days)</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__value">{{ progress.streak.longest }}</span>
+        <span class="stat-card__label">Longest streak</span>
+      </div>
+    </div>
+    <p class="report-note">{{ activity_label }}</p>
+    <p class="report-note">
+      Processed: {{ range_counts.processed }} · Reviewed: {{ range_counts.reviewed }}
+    </p>
+
+    {% if programs_in_range %}
+      <h3 class="report-subheading">Programs active during period</h3>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Exercise</th>
+            <th>Status</th>
+            <th>This week</th>
+            <th>Sessions in period</th>
+            <th>Schedule</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in programs_in_range %}
+            {% set a = row.assignment %}
+            {% set w = row.week %}
+            <tr>
+              <td>{{ a.exercise_name | exercise_label }}</td>
+              <td>{{ 'Active' if row.is_active else 'Ended' }}</td>
+              <td>{{ w.done }}/{{ w.target }}</td>
+              <td>{{ row.sessions_in_range }}</td>
+              <td>
+                {{ a.frequency_per_week }}×/week
+                {% if a.start_date %} · {{ a.start_date.strftime('%Y-%m-%d') }}{% endif %}
+                {% if a.end_date %}–{{ a.end_date.strftime('%Y-%m-%d') }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="report-muted">No programs overlapped this date range.</p>
+    {% endif %}
+  </section>
+
+  {% for section in exercise_sections %}
+    <section class="report-section report-section--exercise">
+      <h2>{{ section.display_name }}</h2>
+      <p class="report-muted">
+        {{ section.submission_count }} submission{% if section.submission_count != 1 %}s{% endif %}
+        in period · {{ section.flagged_issues }} flagged issue{% if section.flagged_issues != 1 %}s{% endif %}
+      </p>
+
+      {% if section.stats and section.series.metric %}
+        {% set m = section.series.metric %}
+        <table class="report-table report-table--compact">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Best</th>
+              <th>Worst</th>
+              <th>Average</th>
+              <th>Data points</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{{ m.label }}{% if m.unit %} ({{ m.unit }}){% endif %}</td>
+              <td>{{ section.stats.best }}{{ m.unit }}</td>
+              <td>{{ section.stats.worst }}{{ m.unit }}</td>
+              <td>{{ section.stats.average }}{{ m.unit }}</td>
+              <td>{{ section.stats.count }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="report-note">
+          {% if m.direction == 'lower' %}Lower values indicate improvement.{% else %}Higher values indicate improvement.{% endif %}
+        </p>
+      {% elif not section.has_metric %}
+        <p class="report-muted">No trend metric configured for this exercise.</p>
+      {% endif %}
+
+      {% if section.chart_uri %}
+        <figure class="report-chart">
+          <img src="{{ section.chart_uri }}" alt="Trend chart for {{ section.display_name }}">
+          <figcaption>
+            Filled dots = program submissions; open dots = free practice.
+          </figcaption>
+        </figure>
+      {% elif section.stats and section.stats.count == 1 %}
+        <p class="report-muted">One data point in period — trend line requires at least two.</p>
+      {% endif %}
+
+      {% for extra in section.extra_series or [] %}
+        {% set em = extra.series.metric %}
+        <h3 class="report-subheading">{{ em.label }}</h3>
+        {% if extra.stats %}
+          <table class="report-table report-table--compact">
+            <thead>
+              <tr>
+                <th>Best</th>
+                <th>Worst</th>
+                <th>Average</th>
+                <th>Data points</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{{ extra.stats.best }}{{ em.unit }}</td>
+                <td>{{ extra.stats.worst }}{{ em.unit }}</td>
+                <td>{{ extra.stats.average }}{{ em.unit }}</td>
+                <td>{{ extra.stats.count }}</td>
+              </tr>
+            </tbody>
+          </table>
+        {% endif %}
+        {% if extra.chart_uri %}
+          <figure class="report-chart">
+            <img src="{{ extra.chart_uri }}" alt="{{ em.label }} trend for {{ section.display_name }}">
+          </figure>
+        {% endif %}
+      {% endfor %}
+
+      {% if section.self_reports %}
+        <h3 class="report-subheading">Self-reports in period</h3>
+        <table class="report-table report-table--compact">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Submission</th>
+              <th>Pain</th>
+              <th>Difficulty</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in section.self_reports %}
+              <tr>
+                <td>{{ r.date }}</td>
+                <td>#{{ r.submission_id }}</td>
+                <td>{% if r.pain is none %}Not reported{% else %}{{ r.pain }}/10{% endif %}</td>
+                <td>{% if r.difficulty is none %}Not reported{% else %}{{ r.difficulty }}/10{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </section>
+  {% endfor %}
+
+  {% if not exercise_sections %}
+    <section class="report-section">
+      <h2>Exercise activity</h2>
+      <p class="report-muted">No submissions in this date range.</p>
+    </section>
+  {% endif %}
+
+  <section class="report-section">
+    <h2>Physio notes</h2>
+    {% if notes_entries %}
+      <ul class="notes-list">
+        {% for entry in notes_entries %}
+          <li class="notes-list__item">
+            <div class="notes-list__meta">
+              {{ entry.date_display }} · {{ entry.exercise }} · Submission #{{ entry.submission_id }}
+            </div>
+            <div class="notes-list__body">{{ entry.note }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="report-muted">No physio notes recorded on submissions in this period.</p>
+    {% endif %}
+  </section>
+
+  <footer class="report-footer">
+    AI-assisted movement analysis — for clinical reference, not a diagnostic tool.
+  </footer>
+</body>
+</html>

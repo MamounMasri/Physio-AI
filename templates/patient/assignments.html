@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Assigned exercises — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Assigned exercises</h1>
+  <p class="page-intro">Programs from your physiotherapist. Track this week’s progress, then review results together.</p>
+
+  <div class="card card--wide">
+    <h2 class="section-title">Active programs</h2>
+    {% if active_rows %}
+      <div class="entity-grid">
+        {% for row in active_rows %}
+          {% set a = row.assignment %}
+          {% set w = row.week %}
+          <article class="entity-card">
+            <div class="entity-card__top">
+              <h2 class="entity-card__title">{{ a.exercise_name | exercise_label }}</h2>
+              {% if w.state == 'behind' %}
+                <span class="badge badge-behind">Behind this week</span>
+              {% else %}
+                <span class="badge badge-on_track">On track</span>
+              {% endif %}
+            </div>
+            <p class="entity-card__meta">
+              {{ w.done }}/{{ w.target }} sessions this week
+              · {{ a.frequency_per_week }}×/week
+              {% if a.is_open_ended %}
+                · Ongoing
+              {% elif a.duration_weeks %}
+                · {{ a.duration_weeks }} week{% if a.duration_weeks != 1 %}s{% endif %}
+              {% endif %}
+              {% if a.target_angle is not none %}
+                · Target {{ a.target_angle | int }}°
+              {% endif %}
+            </p>
+            <p class="entity-card__meta">
+              {{ a.start_date.strftime('%Y-%m-%d') if a.start_date else a.created_at.strftime('%Y-%m-%d') }}
+              {% if a.end_date %}– {{ a.end_date.strftime('%Y-%m-%d') }}{% endif %}
+            </p>
+            {% if a.instructions %}
+              <p class="entity-card__meta">{{ a.instructions }}</p>
+            {% else %}
+              <p class="entity-card__meta">No special instructions.</p>
+            {% endif %}
+            <div class="entity-card__actions">
+              <a class="btn btn-primary" href="{{ url_for('patient.submit', assignment_id=a.id) }}">Do this exercise</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-secondary">No active programs. You can still submit any exercise freely from <a href="{{ url_for('patient.submit') }}">Submit</a>.</p>
+    {% endif %}
+  </div>
+
+  {% if past_rows %}
+    <div class="card card--wide">
+      <h2 class="section-title">Past programs</h2>
+      <div class="entity-grid">
+        {% for row in past_rows %}
+          {% set a = row.assignment %}
+          {% set life = row.lifetime %}
+          <article class="entity-card entity-card--completed">
+            <div class="entity-card__top">
+              <h2 class="entity-card__title">{{ a.exercise_name | exercise_label }}</h2>
+              <span class="badge badge-ended">ended</span>
+            </div>
+            <p class="entity-card__meta">
+              {% if life.sessions_expected is not none %}
+                {{ life.sessions_done }}/{{ life.sessions_expected }} sessions
+              {% else %}
+                {{ life.sessions_done }} sessions
+              {% endif %}
+              {% if a.ended_reason %}
+                · {{ a.ended_reason.replace('_', ' ') }}
+              {% endif %}
+            </p>
+            <p class="entity-card__meta">
+              {% if a.start_date %}{{ a.start_date.strftime('%Y-%m-%d') }}{% endif %}
+              {% if a.end_date %}– {{ a.end_date.strftime('%Y-%m-%d') }}{% endif %}
+            </p>
+            {% if a.submissions %}
+              <div class="entity-card__actions">
+                <a class="btn btn-secondary" href="{{ url_for('patient.view_submission', submission_id=a.submissions[-1].id) }}">View latest results</a>
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

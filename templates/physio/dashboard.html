@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Physio dashboard — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Patient submissions</h1>
+  <p class="page-intro">Review exercise analyses and leave feedback for patients.</p>
+
+  {% if rows %}
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="num">Date</th>
+            <th>Patient</th>
+            <th>Exercise</th>
+            <th>Views</th>
+            <th>Status</th>
+            <th class="num">Issues</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            {% set s = row.submission %}
+            <tr class="{% if s.status == 'processed' %}needs-review{% elif row.has_error %}has-error{% endif %}">
+              <td class="num">{{ s.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ row.patient_name }}</td>
+              <td>{{ s.exercise_name | exercise_label }}</td>
+              <td>
+                {% if s.side_video_path and s.front_video_path %}
+                  <span class="badge badge-neutral">Side + front</span>
+                {% elif s.side_video_path %}
+                  <span class="badge badge-neutral">Side</span>
+                {% elif s.front_video_path %}
+                  <span class="badge badge-neutral">Front</span>
+                {% else %}—{% endif %}
+              </td>
+              <td><span class="badge badge-{{ s.status }}">{{ s.status }}</span></td>
+              <td class="num">
+                {% if row.has_error %}
+                  <span class="badge badge-error">Error</span>
+                {% elif row.issue_count == 0 %}
+                  <span class="badge badge-pass">None</span>
+                {% else %}
+                  <span class="badge badge-fail">{{ row.issue_count }} flagged</span>
+                {% endif %}
+              </td>
+              <td><a href="{{ url_for('physio.review', submission_id=s.id) }}">Review</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No patient submissions yet.</p>
+    </div>
+  {% endif %}
+{% endblock %}

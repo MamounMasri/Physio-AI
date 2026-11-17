@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Assign exercise — Physio AI{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Assign exercise</h1>
+  <p class="page-intro">Patient: <strong>{{ patient.name }}</strong></p>
+
+  <div class="card form-card card--wide">
+    <form method="post" action="{{ url_for('physio.assign_exercise', patient_id=patient.id) }}" class="form" id="assign-form">
+      <div class="form-field">
+        <label for="exercise_name">Exercise</label>
+        <select id="exercise_name" name="exercise_name" required>
+          {% for ex in exercises %}
+            <option value="{{ ex }}" {% if ex == (selected_exercise or 'squat') %}selected{% endif %}>{{ exercise_labels.get(ex, ex) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div id="target-angle-field" class="form-field" hidden>
+        <label for="target_angle" id="target-angle-label">Target peak angle (degrees)</label>
+        <span class="hint" id="target-angle-hint">Optional. Leave blank to use the exercise default or let the patient set their own.</span>
+        <input
+          type="number"
+          id="target_angle"
+          name="target_angle"
+          min="0"
+          max="180"
+          step="1"
+          placeholder="e.g. 140"
+          value="{{ form_target_angle or '' }}"
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="frequency_per_week">Sessions per week</label>
+        <span class="hint">How many calendar days with a session you expect each Mon–Sun week (1–7).</span>
+        <input
+          type="number"
+          id="frequency_per_week"
+          name="frequency_per_week"
+          min="1"
+          max="7"
+          step="1"
+          required
+          value="{{ form_frequency or 3 }}"
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="duration_weeks">Duration (weeks)</label>
+        <span class="hint">Fixed length, or mark as ongoing until you end it.</span>
+        <input
+          type="number"
+          id="duration_weeks"
+          name="duration_weeks"
+          min="1"
+          max="52"
+          step="1"
+          value="{{ form_duration_weeks or 4 }}"
+          {% if form_ongoing %}disabled{% endif %}
+        >
+        <label class="checkbox-row" for="ongoing">
+          <input type="checkbox" id="ongoing" name="ongoing" value="1" {% if form_ongoing %}checked{% endif %}>
+          Ongoing (no end date)
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label for="start_date">Start date</label>
+        <span class="hint">Defaults to today. Mid-week starts still expect the full weekly frequency.</span>
+        <input
+          type="date"
+          id="start_date"
+          name="start_date"
+          required
+          value="{{ form_start_date }}"
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="instructions">Instructions</label>
+        <span class="hint">What should the patient focus on?</span>
+        <textarea id="instructions" name="instructions" rows="5" placeholder="e.g. Keep knees tracking over toes; hit full depth.">{{ form_instructions or '' }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Create program</button>
+    </form>
+  </div>
+
+  <a class="back-link" href="{{ url_for('physio.patient_detail', patient_id=patient.id) }}">← Back to patient</a>
+
+  <script>
+    (function () {
+      var select = document.getElementById("exercise_name");
+      var field = document.getElementById("target-angle-field");
+      var label = document.getElementById("target-angle-label");
+      var hint = document.getElementById("target-angle-hint");
+      var targetExercises = {{ target_angle_exercises | tojson }};
+      var labels = {{ target_angle_labels | tojson }};
+      var hints = {{ target_angle_hints | tojson }};
+      var ongoing = document.getElementById("ongoing");
+      var duration = document.getElementById("duration_weeks");
+
+      function syncTarget() {
+        var ex = select ? select.value : "";
+        var show = targetExercises.indexOf(ex) !== -1;
+        field.hidden = !show;
+        if (show) {
+          if (label && labels[ex]) label.textContent = labels[ex];
+          if (hint && hints[ex]) hint.textContent = hints[ex];
+        }
+      }
+      function syncOngoing() {
+        if (!ongoing || !duration) return;
+        duration.disabled = ongoing.checked;
+        if (ongoing.checked) {
+          duration.removeAttribute("required");
+        } else {
+          duration.setAttribute("required", "required");
+        }
+      }
+      if (select) select.addEventListener("change", syncTarget);
+      if (ongoing) ongoing.addEventListener("change", syncOngoing);
+      syncTarget();
+      syncOngoing();
+    })();
+  </script>
+{% endblock %}

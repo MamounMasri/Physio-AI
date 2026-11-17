@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros/progress.html" import progress_cal_compact %}
+
+{% block title %}My patients — Physio AI{% endblock %}
+
+{% block content %}
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">My patients</h1>
+      <p class="page-intro page-intro--flush">Weekly programs and activity signals — not a compliance score.</p>
+    </div>
+    {% if rows %}
+      <form method="get" action="{{ url_for('physio.patients') }}" class="sort-form" aria-label="Sort patients">
+        <label for="sort" class="sort-form__label">Sort</label>
+        <select id="sort" name="sort" onchange="this.form.submit()">
+          <option value="needs_attention" {% if sort == 'needs_attention' %}selected{% endif %}>Needs attention</option>
+          <option value="recent_activity" {% if sort == 'recent_activity' %}selected{% endif %}>Most recent activity</option>
+          <option value="name" {% if sort == 'name' %}selected{% endif %}>Name</option>
+        </select>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if rows %}
+    <div class="entity-grid">
+      {% for row in rows %}
+        {% set hp = row.progress.high_pain if row.progress.high_pain is defined else none %}
+        <article class="entity-card {% if row.high_pain %}entity-card--high-pain{% elif row.progress.activity.quiet and not row.has_programs %}entity-card--quiet{% endif %}">
+          <div class="entity-card__top">
+            <div>
+              <h2 class="entity-card__title">{{ row.patient.name }}</h2>
+              <p class="entity-card__meta">{{ row.patient.email }}</p>
+            </div>
+            <div class="entity-card__badges">
+              {% if row.unread_messages %}
+                <span class="badge badge-unread">{{ row.unread_messages }} unread</span>
+              {% endif %}
+              {% if row.high_pain %}
+                <span class="badge badge-high-pain" title="Pain ≥7 on a submission not yet opened in review">
+                  High pain{% if hp and hp.max_level is not none %} · {{ hp.max_level }}/10{% endif %}
+                </span>
+              {% endif %}
+              {% if row.has_programs %}
+                {% set behind = row.progress.programs | selectattr('state', 'equalto', 'behind') | list %}
+                {% if behind %}
+                  <span class="badge badge-behind">Behind this week</span>
+                {% else %}
+                  <span class="badge badge-on_track">On track</span>
+                {% endif %}
+              {% elif row.progress.activity.quiet %}
+                <span class="badge badge-neutral" title="No submission in the last 7 days">Quiet lately</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <p class="entity-card__meta entity-card__activity">{{ row.activity_label }}</p>
+
+          {% if row.high_pain and hp and hp.submission_ids %}
+            <p class="entity-card__meta high-pain-links">
+              Flagged submission{% if hp.count != 1 %}s{% endif %}:
+              {% for sid in hp.submission_ids %}
+                <a href="{{ url_for('physio.review', submission_id=sid) }}">#{{ sid }}</a>{% if not loop.last %}, {% endif %}
+              {% endfor %}
+              · <a href="{{ url_for('physio.patient_detail', patient_id=row.patient.id) }}#high-pain">See on patient page</a>
+            </p>
+          {% endif %}
+
+          {{ progress_cal_compact(row.progress, days=14) }}
+
+          <div class="entity-card__stats">
+            {% if row.has_programs %}
+              {% for p in row.progress.programs[:2] %}
+                <span class="badge {% if p.state == 'behind' %}badge-behind{% else %}badge-on_track{% endif %}">
+                  {{ p.exercise_name | exercise_label }} {{ p.done }}/{{ p.target }}
+                </span>
+              {% endfor %}
+            {% else %}
+              {% set a30 = row.progress.assignments.last_30_days %}
+              {% if a30.total > 0 %}
+                <span class="badge badge-neutral">{{ a30.completed }}/{{ a30.total }} programs ended (30d)</span>
+              {% elif row.total == 0 %}
+                <span class="badge badge-neutral">No programs yet</span>
+              {% else %}
+                {% if row.active %}
+                  <span class="badge badge-active">{{ row.active }} active</span>
+                {% endif %}
+                {% if row.ended %}
+                  <span class="badge badge-ended">{{ row.ended }} ended</span>
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          </div>
+
+          <div class="entity-card__actions">
+            <a class="btn btn-secondary" href="{{ url_for('physio.patient_detail', patient_id=row.patient.id) }}{% if row.high_pain %}#high-pain{% endif %}">View</a>
+            <a class="btn btn-secondary" href="{{ url_for('messages.physio_thread', patient_id=row.patient.id) }}">
+              Message{% if row.unread_messages %} ({{ row.unread_messages }}){% endif %}
+            </a>
+            <a class="btn btn-primary" href="{{ url_for('physio.assign_exercise', patient_id=row.patient.id) }}">Assign exercise</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="empty-state">
+        <p>No patients are assigned to you yet. Patients select you when they sign up.</p>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

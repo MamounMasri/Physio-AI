@@ -1,0 +1,197 @@
+/* PDF report styles — matches Physio AI design tokens */
+
+@page {
+  size: letter;
+  margin: 0.75in 0.7in 0.9in;
+}
+
+body {
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  color: #1C2321;
+  margin: 0;
+}
+
+.report-header {
+  border-bottom: 2px solid #2D6A63;
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+}
+
+.report-header__brand {
+  font-size: 9pt;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #2D6A63;
+  margin-bottom: 6px;
+}
+
+.report-title {
+  font-size: 20pt;
+  font-weight: 600;
+  margin: 0 0 12px;
+  color: #1C2321;
+}
+
+.report-meta {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.report-meta__row {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px;
+}
+
+.report-meta dt {
+  margin: 0;
+  font-weight: 600;
+  color: #5C635F;
+}
+
+.report-meta dd {
+  margin: 0;
+}
+
+.report-section {
+  margin-bottom: 24px;
+  page-break-inside: avoid;
+}
+
+.report-section h2 {
+  font-size: 13pt;
+  font-weight: 600;
+  color: #2D6A63;
+  margin: 0 0 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #E4E4E0;
+}
+
+.report-subheading {
+  font-size: 11pt;
+  font-weight: 600;
+  margin: 16px 0 8px;
+  color: #1C2321;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stat-card {
+  background: #E8F2F1;
+  border: 1px solid #E4E4E0;
+  border-radius: 6px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.stat-card__value {
+  display: block;
+  font-size: 18pt;
+  font-weight: 700;
+  color: #2D6A63;
+  line-height: 1.1;
+}
+
+.stat-card__label {
+  display: block;
+  font-size: 8.5pt;
+  color: #5C635F;
+  margin-top: 4px;
+}
+
+.report-note {
+  margin: 6px 0;
+  color: #5C635F;
+  font-size: 9.5pt;
+}
+
+.report-muted {
+  color: #5C635F;
+  font-size: 9.5pt;
+  margin: 4px 0;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  margin-top: 8px;
+}
+
+.report-table th,
+.report-table td {
+  border: 1px solid #E4E4E0;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.report-table th {
+  background: #FAFAF8;
+  color: #5C635F;
+  font-weight: 600;
+}
+
+.report-table--compact {
+  max-width: 100%;
+}
+
+.report-chart {
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+.report-chart img {
+  max-width: 100%;
+  height: auto;
+}
+
+.report-chart figcaption {
+  font-size: 8.5pt;
+  color: #5C635F;
+  margin-top: 6px;
+}
+
+.notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notes-list__item {
+  border-left: 3px solid #2D6A63;
+  padding: 8px 0 8px 12px;
+  margin-bottom: 10px;
+  page-break-inside: avoid;
+}
+
+.notes-list__meta {
+  font-size: 9pt;
+  color: #5C635F;
+  margin-bottom: 4px;
+}
+
+.notes-list__body {
+  white-space: pre-wrap;
+}
+
+.report-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid #E4E4E0;
+  font-size: 8.5pt;
+  color: #5C635F;
+  text-align: center;
+}
+
+.report-section--exercise {
+  page-break-before: auto;
+}
