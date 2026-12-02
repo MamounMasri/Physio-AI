@@ -16,3 +16,6 @@ datasets/
 uploads/
 output*/
 instance/
+
+# Local AI handoff notes (contain account details)
+CLAUDE_HANDOFF.md
